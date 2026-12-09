@@ -4,7 +4,7 @@
 
 中文 | [English](README.en.md)
 
-企业知识库问答系统：员工只能检索被授权的文档，每个回答都带出处，资料里没有的问题转人工而不是编造。技术栈为 Spring Boot + PostgreSQL/pgvector + Flutter，附带评测、审计和部署手册。
+企业知识库问答系统：员工只能检索被授权的文档，每个回答都带出处，资料里没有的问题转人工而不是编造。技术栈为 Spring Boot + PostgreSQL/pgvector + Vue 3 运营复核台 + Flutter，附带评测、审计和部署手册。
 
 *An enterprise knowledge-base Q&A system where employees only retrieve documents they are allowed to see, every answer cites its sources, and uncovered questions are handed off instead of invented.*
 
@@ -60,7 +60,7 @@
 
 ### 前提
 
-- Docker（daemon 已启动）、JDK 21（`.java-version`；源码以 Java 17 字节码编译）、`curl`、`jq`。
+- Docker（daemon 已启动）、JDK 21（`.java-version` 与 `backend/pom.xml` 已对齐）、`curl`、`jq`。
 - 一个 OpenAI-compatible 模型服务，默认是本机 LM Studio `http://localhost:1234/v1`，需要：
   - Chat：`google/gemma-4-26b-a4b-qat`（通过 `AI_MODEL_ID` 可替换）。Gemma 需在 LM Studio 中关闭 **Enable Thinking**，否则可能耗尽输出预算，导致结构化回答失败，见 [Runbook](docs/DEPLOYMENT_RUNBOOK.md)。
   - Embedding：`text-embedding-bge-m3`，1024 维（2026-10-21 起为默认）。用 `text-embedding-nomic-embed-text-v1.5`（768 维）建过库的旧部署，要么把 `AI_EMBEDDING_MODEL_ID` 固定回 nomic，要么按 [backend/README.md](backend/README.md#embedding-model-and-dimension) 重建索引。

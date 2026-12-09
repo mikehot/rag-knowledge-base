@@ -4,7 +4,7 @@
 
 [中文](README.md) | English
 
-An enterprise knowledge-base Q&A system where employees only retrieve documents they are allowed to see, every answer cites its sources, and uncovered questions are handed off instead of invented. It is built with Spring Boot, PostgreSQL + pgvector, and Flutter, and ships with evaluation, audit, and deployment runbooks.
+An enterprise knowledge-base Q&A system where employees only retrieve documents they are allowed to see, every answer cites its sources, and uncovered questions are handed off instead of invented. It is built with Spring Boot, PostgreSQL + pgvector, a Vue 3 admin console, and Flutter, and ships with evaluation, audit, and deployment runbooks.
 
 ![RAG Knowledge Base terminal overview](docs/demo/rag-demo-preview.svg)
 
@@ -30,7 +30,7 @@ Most of the implementation was written with AI coding agents (OpenAI Codex, Clau
 
 ### Prerequisites
 
-- Docker (daemon running), JDK 21 (`.java-version`; sources compile to Java 17 bytecode), `curl`, `jq`.
+- Docker (daemon running), JDK 21 (aligned across `.java-version` and `backend/pom.xml`), `curl`, `jq`.
 - An OpenAI-compatible model server. The default is local LM Studio at `http://localhost:1234/v1` with:
   - Chat: `google/gemma-4-26b-a4b-qat` (override with `AI_MODEL_ID`). Turn **Enable Thinking** off for Gemma in LM Studio; see the [runbook](docs/DEPLOYMENT_RUNBOOK.md).
   - Embedding: `text-embedding-bge-m3` (1024 dimensions, the default since 2026-10-21). An existing database built with `text-embedding-nomic-embed-text-v1.5` (768) keeps working only if you pin `AI_EMBEDDING_MODEL_ID` to it; otherwise rebuild, see [backend/README.md](backend/README.md#embedding-model-and-dimension).

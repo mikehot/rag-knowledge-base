@@ -20,7 +20,7 @@
 | 文档接入（PDF/Word/Markdown），版本化、可重建索引 | 本地模型部署（数据不出内网） | AI 百分之百正确——系统设计为资料不足时拒答并转人工 |
 | 按部门/角色/文档的访问权限，权限变更带审计 | 云端模型（已实测 DeepSeek 与 `GLM-5.3-Flash-Event`，质量显著高于本地模型） | 不经客户自己数据验证的固定准确率数字 |
 | 带出处引用的问答，引用由后端校验，不是模型自说自话 | 独立的 Python Agent 层（多步工具调用、对话记忆、MCP 接入） | 生产级 SLA（当前是可复现的本地/演示部署，非公开生产运行） |
-| 管理端（上传、权限、索引状态）、部署与数据处理文档 | | 扫描件 OCR、Word 表格内文字的提取（现在不处理，边界见[验收手册](ACCEPTANCE_HANDBOOK.md#文档格式边界已用测试固定documentparsertests)） |
+| 管理端（Vue 3 拒答复核台 + Flutter 端上传、权限、索引状态）、部署与数据处理文档 | | 扫描件 OCR（纯扫描件上传时直接拒绝并提示先 OCR）、Word 表格内文字的提取（现在不处理，边界见[验收手册](ACCEPTANCE_HANDBOOK.md#文档格式边界已用测试固定documentparsertests)） |
 
 ## 怎么验收
 
@@ -31,7 +31,7 @@
 
 ## 技术要点
 
-Java 17 / Spring Boot + PostgreSQL（pgvector）+ Flutter 客户端；权限在 SQL 检索语句里过滤，不是界面层
+Java 21 / Spring Boot + PostgreSQL（pgvector）+ Vue 3 运营复核台 + Flutter 客户端（支持直连问答与对接 `rag-agent-python` 的 SSE 流式多轮模式）；权限在 SQL 检索语句里过滤，不是界面层
 过滤；引用由后端生成和校验，模型输出不合规一律转人工。评测方法论、工具调用可靠性、成本延迟对比等工程
 证据见验收手册第5节。
 

@@ -10,23 +10,34 @@
 
 ## 一、演示前启动顺序（4 条命令）
 
+> 假设三个兄弟仓库位于同一工作目录（`rag-knowledge-base`、`rag-agent-python`、`rag-mcp-server`），以下命令从 `rag-knowledge-base` 根目录出发。
+
 ```bash
-# 1. 启动 PostgreSQL + Java 后端 (8080) + rag-agent-python (8090, 开启 SQLite 会话持久化)
-cd /Users/jackychou/StudioProjects/rag-agent-python
-RAG_AGENT_SESSION_DB_PATH=/tmp/rag_agent_sessions.db \
-  docker compose -f docker-compose.yml -f docker-compose.with-kb.yml up -d
+# 1. 一键拉起 PostgreSQL + Java 后端 (8080) + Admin Web (5173) + rag-agent-python (8090)
+#    说明：agent 容器默认启用 read_only: true（内存态会话）；如需演示 SQLite WAL 会话跨重启持久化，
+#    可仅用 docker compose up -d db backend admin-web，再在宿主机执行下方备选命令启动 agent。
+(
+  cd ../rag-agent-python
+  docker compose -p ragdemo \
+    -f ../rag-knowledge-base/docker-compose.yml \
+    -f docker-compose.yml \
+    -f docker-compose.with-kb.yml \
+    up -d --build
+)
+
+# （可选）若要演示 SQLite 会话持久化，改在宿主机启动 rag-agent-python（无需改只读容器卷）：
+# (cd ../rag-agent-python && RAG_AGENT_KB_BASE_URL=http://localhost:8080 \
+#   RAG_AGENT_SESSION_DB_PATH=/tmp/rag_agent_sessions.db \
+#   uv run uvicorn rag_agent.main:app --port 8090)
 
 # 2. 验证 MCP 标准 stdio 握手
-cd /Users/jackychou/StudioProjects/rag-mcp-server
-uv run python scripts/verify_mcp_stdio.py
+(cd ../rag-mcp-server && uv run python scripts/verify_mcp_stdio.py)
 
-# 3. 启动 B 端运营与复核台 (5173)
-cd /Users/jackychou/StudioProjects/rag-knowledge-base/admin-web
-npm run dev
+# 3. 打开 B 端运营与复核台：http://localhost:5173
+#    （上述 compose 已包含 nginx 容器版；如需热更新开发模式，改为：cd admin-web && npm run dev）
 
-# 4. 启动 Flutter 客户端 (真机先执行 adb reverse tcp:8080 tcp:8080 && adb reverse tcp:8090 tcp:8090)
-cd /Users/jackychou/StudioProjects/rag-knowledge-base/app
-flutter run --dart-define=API_BASE_URL=http://localhost:8080 --dart-define=AGENT_BASE_URL=http://localhost:8090
+# 4. 启动 Flutter 客户端（Android 真机先执行 adb reverse tcp:8080 tcp:8080 && adb reverse tcp:8090 tcp:8090）
+(cd app && flutter run --dart-define=API_BASE_URL=http://localhost:8080 --dart-define=AGENT_BASE_URL=http://localhost:8090)
 ```
 
 ---

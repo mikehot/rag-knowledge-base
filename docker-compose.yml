@@ -3,15 +3,15 @@ services:
     image: pgvector/pgvector:pg16
     container_name: rag-knowledge-base-db
     environment:
-      POSTGRES_DB: rag_knowledge_base
-      POSTGRES_USER: rag
-      POSTGRES_PASSWORD: rag
+      POSTGRES_DB: ${POSTGRES_DB:-rag_knowledge_base}
+      POSTGRES_USER: ${DB_USERNAME:-rag}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-rag}
     ports:
       - "${RAG_BIND_HOST:-127.0.0.1}:5432:5432"
     volumes:
       - rag_pg_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U rag -d rag_knowledge_base"]
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
       interval: 5s
       timeout: 3s
       retries: 20
@@ -25,44 +25,48 @@ services:
         condition: service_healthy
     environment:
       SERVER_PORT: 8080
-      DB_URL: jdbc:postgresql://db:5432/rag_knowledge_base
-      DB_USERNAME: rag
-      DB_PASSWORD: rag
-      APP_DEFAULT_USERNAME: demo
-      APP_DEFAULT_PASSWORD: demo123456
-      JWT_SECRET: dev-only-change-me-please-use-a-64-byte-secret-for-prod
+      DB_URL: jdbc:postgresql://db:5432/${POSTGRES_DB:-rag_knowledge_base}
+      DB_USERNAME: ${DB_USERNAME:-rag}
+      DB_PASSWORD: ${DB_PASSWORD:-rag}
+      APP_DEFAULT_USERNAME: ${APP_DEFAULT_USERNAME:-demo}
+      APP_DEFAULT_PASSWORD: ${APP_DEFAULT_PASSWORD:-demo123456}
+      JWT_SECRET: ${JWT_SECRET:-dev-only-change-me-please-use-a-64-byte-secret-for-prod}
       UPLOAD_STORAGE_DIR: /app/uploads
-      UPLOAD_MAX_FILE_SIZE_BYTES: 20971520
-      RAG_CHUNK_SIZE: 700
-      RAG_CHUNK_OVERLAP: 100
-      RAG_TOP_K: 5
-      RAG_SIMILARITY_THRESHOLD: 0.35
+      UPLOAD_MAX_FILE_SIZE_BYTES: ${UPLOAD_MAX_FILE_SIZE_BYTES:-20971520}
+      RAG_CHUNK_SIZE: ${RAG_CHUNK_SIZE:-700}
+      RAG_CHUNK_OVERLAP: ${RAG_CHUNK_OVERLAP:-100}
+      RAG_TOP_K: ${RAG_TOP_K:-5}
+      RAG_SIMILARITY_THRESHOLD: ${RAG_SIMILARITY_THRESHOLD:-0.35}
       RAG_HYBRID_EXPERIMENT_ENABLED: ${RAG_HYBRID_EXPERIMENT_ENABLED:-false}
       RAG_HYBRID_CANDIDATE_K: ${RAG_HYBRID_CANDIDATE_K:-50}
       RAG_HYBRID_KEYWORD_WEIGHT: ${RAG_HYBRID_KEYWORD_WEIGHT:-2.0}
       RAG_HYBRID_RRF_K: ${RAG_HYBRID_RRF_K:-60}
       RAG_CONTEXT_SELECTION_EXPERIMENT_ENABLED: ${RAG_CONTEXT_SELECTION_EXPERIMENT_ENABLED:-false}
-      AI_PROVIDER: openai-compatible
-      AI_BASE_URL: http://host.docker.internal:1234/v1
-      AI_API_KEY: ""
-      AI_MODEL_ID: google/gemma-4-26b-a4b-qat
-      AI_MAX_TOKENS: 2400
-      AI_COMPLEX_MAX_TOKENS: 3200
-      AI_COMPLEX_ROUTING_ENABLED: "false"
-      AI_ESTIMATED_COST_PER_1K_TOKENS: 0
-      AI_TIMEOUT_SECONDS: 120
-      AI_MAX_RETRIES: 2
-      AI_STRUCTURED_OUTPUT_RETRIES: 1
+      AI_PROVIDER: ${AI_PROVIDER:-openai-compatible}
+      AI_BASE_URL: ${AI_BASE_URL:-http://host.docker.internal:1234/v1}
+      AI_API_KEY: ${AI_API_KEY:-}
+      AI_MODEL_ID: ${AI_MODEL_ID:-google/gemma-4-26b-a4b-qat}
+      AI_MAX_TOKENS: ${AI_MAX_TOKENS:-2400}
+      AI_COMPLEX_MAX_TOKENS: ${AI_COMPLEX_MAX_TOKENS:-3200}
+      AI_COMPLEX_ROUTING_ENABLED: ${AI_COMPLEX_ROUTING_ENABLED:-false}
+      AI_ESTIMATED_COST_PER_1K_TOKENS: ${AI_ESTIMATED_COST_PER_1K_TOKENS:-0}
+      AI_TIMEOUT_SECONDS: ${AI_TIMEOUT_SECONDS:-120}
+      AI_MAX_RETRIES: ${AI_MAX_RETRIES:-2}
+      AI_STRUCTURED_OUTPUT_RETRIES: ${AI_STRUCTURED_OUTPUT_RETRIES:-1}
       AI_TEMPERATURE: ${AI_TEMPERATURE-0}
       AI_RESPONSE_FORMAT: ${AI_RESPONSE_FORMAT:-json_schema}
-      AI_DAILY_LIMIT: 50
-      AI_EMBEDDING_PROVIDER: openai-compatible
-      AI_EMBEDDING_BASE_URL: http://host.docker.internal:1234/v1
-      AI_EMBEDDING_API_KEY: ""
+      AI_REASONING_EFFORT: ${AI_REASONING_EFFORT:-}
+      AI_DAILY_LIMIT: ${AI_DAILY_LIMIT:-50}
+      AI_EMBEDDING_PROVIDER: ${AI_EMBEDDING_PROVIDER:-openai-compatible}
+      AI_EMBEDDING_BASE_URL: ${AI_EMBEDDING_BASE_URL:-http://host.docker.internal:1234/v1}
+      AI_EMBEDDING_API_KEY: ${AI_EMBEDDING_API_KEY:-}
       AI_EMBEDDING_MODEL_ID: ${AI_EMBEDDING_MODEL_ID:-text-embedding-bge-m3}
-      AI_EMBEDDING_BATCH_SIZE: 16
-      AI_EMBEDDING_TIMEOUT_SECONDS: 120
-      AI_EMBEDDING_MAX_RETRIES: 2
+      AI_EMBEDDING_BATCH_SIZE: ${AI_EMBEDDING_BATCH_SIZE:-16}
+      AI_EMBEDDING_TIMEOUT_SECONDS: ${AI_EMBEDDING_TIMEOUT_SECONDS:-120}
+      AI_EMBEDDING_MAX_RETRIES: ${AI_EMBEDDING_MAX_RETRIES:-2}
+      ASK_LOG_RETENTION_DAYS: ${ASK_LOG_RETENTION_DAYS:-0}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     ports:
       - "${RAG_BIND_HOST:-127.0.0.1}:8080:8080"
     volumes:

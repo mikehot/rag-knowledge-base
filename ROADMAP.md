@@ -28,7 +28,7 @@ An administrator uploads documents; the system parses, chunks, embeds, and index
 - Java / Spring Boot backend; PostgreSQL + pgvector for metadata, audit, and vectors; Flutter client.
 - Python for evaluation and data tooling, and as a thin orchestration layer in a separate repository (`mikehot/rag-agent-python`) that calls this service through `/mcp` with the caller's JWT. No backend rewrite, and no retrieval, chunking or embedding in Python.
 - OpenAI-compatible provider interface for chat and embedding, so local (LM Studio) and cloud providers are configuration, not code.
-- JDK: local and CI run JDK 25 (`.java-version`); `pom.xml` targets Java 17 bytecode.
+- JDK: CI, Docker, `.java-version`, and `backend/pom.xml` are aligned on JDK 21 LTS.
 - No Spring Boot 4 / Spring AI 2 migration during V0.1–V0.2.
 
 ## 4. Delivery Principles
@@ -44,7 +44,7 @@ An administrator uploads documents; the system parses, chunks, embeds, and index
 
 | Milestone | Status | Summary |
 |---|---|---|
-| M1 Reproducible RAG baseline | `verified` | Upload → index → cited answer → refusal → delete, on JDK 25 + pgvector + LM Studio |
+| M1 Reproducible RAG baseline | `verified` | Upload → index → cited answer → refusal → delete, on JDK 21 + pgvector + LM Studio |
 | M2 Identity, ACL, document lifecycle | `in-progress` | Tenant/department/role/document ACL enforced in SQL; lifecycle and index tasks; device evidence for USER/ROLE grant/revoke. Department grant/revoke and the post-revoke ask/citation path are covered by a PostgreSQL integration test (2026-09-24). Permission changes are audited in the same transaction (2026-09-26). Open: one device spot check. **Status 2026-10-15:** USER-principal device spot check passed (grant → visible and cited → revoke → invisible and refused), see [report](evaluation/reports/flutter-user-acl-revoke-ask-device-local-2026-10-15.md); **department** grant on a device is still open (the evaluation stack has no departments) |
 | M3 Structured answers, audit, observability, feedback | `verified` | Structured-output contract, fail-closed handling, requestId/timings, audit, metrics, feedback; 182 backend tests (2026-10-13) |
 | M4 Evaluation baseline | `verified` for the recommended configuration | golden-v1 (20), answer-quality-v1 (12), stress (8), corpus-v1 (57); frozen gate in `evaluation/README.md`. The gate **passes** for bge-m3 + `AI_TEMPERATURE=0` (8 consecutive captures at 11/12, 2026-10-13) and **failed** for the previous default (nomic, 8–10/12; the default became bge-m3 + `AI_TEMPERATURE=0` on 2026-10-21, gate re-run on it the same day: passes, 11/12 × 8, golden 19/20, stress 8/8) |

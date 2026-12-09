@@ -2,7 +2,7 @@
 
 > **English summary.** An enterprise knowledge-base Q&A system (Spring Boot, PostgreSQL + pgvector, Flutter). Employees retrieve only documents they are allowed to see, every answer cites its sources, and uncovered questions are handed off instead of invented. The project includes evaluation, audit, and deployment runbooks. It was built with AI coding agents (Codex, Claude Code), with scope, architecture, evaluation, review, and acceptance owned by me. Full write-up: [docs/CASE_STUDY_EN.md](docs/CASE_STUDY_EN.md).
 >
-> 本文件只写有证据的内容，证据以 [PROGRESS.md](PROGRESS.md) 与 [evaluation/reports/](evaluation/reports/README.md) 为准。最后更新：2026-11-07。
+> 本文件只写有证据的内容，证据以 [PROGRESS.md](PROGRESS.md) 与 [evaluation/reports/](evaluation/reports/README.md) 为准。最后更新：2026-12-09。
 
 ## 快速入口
 
@@ -57,15 +57,15 @@ flowchart LR
 
 ## 已实现能力
 
-- **文档**：PDF / DOCX / TXT / Markdown 上传；checksum 幂等；版本化替换；停用、启用、软删除、重建索引。
+- **文档**：PDF / DOCX / TXT / Markdown 上传（纯扫描件 PDF 上传时返回 422 拦截并提示先 OCR）；checksum 幂等；版本化替换；停用、启用、软删除、重建索引。
 - **索引**：持久化任务队列，支持幂等入队、自动重试 3 次、管理员人工重试、进程重启后恢复。重建或替换失败时，旧版本继续提供服务。
 - **身份与权限**：JWT 携带 tenant 和 user；用户、部门、角色、知识库成员、文档 ACL 均可按 USER / DEPARTMENT / ROLE 授权；越权访问统一返回 404 并记录拒绝审计；权限变更（文档 ACL、知识库成员、用户角色的授予与撤销）记录谁在何时改了什么，且与变更本身在同一事务提交。
 - **问答**：pgvector Top-K 检索，相似度过低时直接拒答；返回结构化答案、后端引用、requestId、分段耗时、Token 用量和失败分类。
-- **运营**：审计查询、受保护的检索诊断、Prometheus 指标（含估算成本）、健康和就绪探针、用户反馈。
+- **运营与复核台**：审计查询、受保护的检索诊断、问答复核列表（`GET /api/admin/ask-logs`）、Vue 3 运营与拒答复核台（`admin-web/`，已入 Docker Compose）、Prometheus 指标（含估算成本）、健康和就绪探针、用户反馈。
 - **模型输出的防护**：资料片段与问题按不可信数据处理，放在由服务端密钥派生的边界内；回显边界或带出资料中没有的链接/图片的回答转人工；后端检查被引用的分块是否真的支撑答案，不支撑时改引真正支撑的分块。
 - **可切换的 Embedding**：每个分块记录生成它的模型和维度，检索只比较当前配置模型的向量；切换模型是一次带进度端点的重建。
 - **Agent 边界**：3 个只读 Tool 和一个无状态 MCP 适配层，复用同一套身份、ACL、调用预算和审计。
-- **客户端**：Flutter 问答（答案卡、引用弹窗、反馈），知识库管理，文档 ACL 管理，索引任务面板。
+- **客户端**：Flutter 问答（支持直连 `/api/ask` 与对接 `rag-agent-python` 的 SSE 流式多轮模式，含工具步骤、答案卡、引用弹窗、反馈）、知识库管理、文档 ACL 管理、索引任务面板。
 - **交付**：Docker Compose、部署与故障 Runbook、备份恢复演练、Discovery Brief、演示讲稿。
 
 ## 评测结果与已知局限
@@ -107,7 +107,7 @@ flowchart LR
 
 ## 工程证据
 
-- 后端 182 个测试（含 Testcontainers 上的 PostgreSQL/pgvector 集成测试，如 V14→V15 带数据升级、跨维度共存、索引计划），GitHub Actions CI 通过；评测 Python 单元测试 30 个。
+- 后端 195 个测试方法（含 Testcontainers 上的 PostgreSQL/pgvector 集成测试，如 V14→V15 带数据升级、跨维度共存、索引计划）、Flutter 16 个测试、`admin-web` TypeScript 检查与构建，GitHub Actions CI 全绿；评测 Python 单元测试 35 个。配套仓库 `rag-agent-python`（149 个单元测试）与 `rag-mcp-server`（64 个单元测试）均通过 `ruff` / `mypy` / `pytest` CI。
 - 2026-09-28 对后端做了一次聚焦安全、事务和并发的代码审查，10 项发现全部修复，每项都有对应测试：索引期间的并发停用或删除会被覆盖、同一文档被重复处理、停用的知识库仍可检索、默认密钥和密码、停用用户的 token 仍然有效、问答全程占用数据库连接、每日限额可被并发绕过等。
 - 从全新 clone 按 README 跑通：启动、上传、问答、拒答、授权与撤权、故障重试。演练中发现 8 处文档缺口和 1 个真实缺陷（重建失败会让文档下线），当天全部修复。见 [演练报告](evaluation/reports/clean-clone-rehearsal-local-2026-09-24.md)。
 - 本地备份恢复演练，MCP 只读冒烟检查 16/16，Android 16 真机完成管理员 ACL 和索引任务的验收。
@@ -126,4 +126,4 @@ flowchart LR
 
 ## 边界
 
-这是一个在本地合成数据上可复现的企业 RAG 项目，不是生产部署，也不包含 ROI 结论。技术栈：Java 17 / Spring Boot 3.5、PostgreSQL 16 + pgvector、Flutter（Riverpod），评测工具用 Python。
+这是一个在本地合成数据上可复现的企业 RAG 项目，不是生产部署，也不包含 ROI 结论。技术栈：Java 21 / Spring Boot 3.5、PostgreSQL 16 + pgvector、Vue 3（`admin-web`）、Flutter（Riverpod），评测与独立 Agent/MCP 配套仓库用 Python。

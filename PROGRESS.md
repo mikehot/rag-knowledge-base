@@ -1,6 +1,6 @@
 # PROGRESS
 
-> Last evidence review: 2026-11-09（状态数字对照代码与 CI 刷新；评测结论以各自报告日期为准）
+> Last evidence review: 2026-12-09（状态数字对照代码与 CI 刷新；评测结论以各自报告日期为准）
 > Source of truth for implemented and verified status. Planned capabilities live in `REQUIREMENTS.md` and `ROADMAP.md`.
 > 2026-09-24 之前的逐条证据、命令和日期记录已原样迁至 [`docs/PROGRESS_HISTORY.md`](docs/PROGRESS_HISTORY.md)；详细数据以 `evaluation/reports/` 为准。本文件只保留当前状态、缺口和下一步。
 
@@ -15,7 +15,7 @@
 
 | 里程碑 | 状态 | 当前结论 |
 |---|---|---|
-| 1. 可复现 RAG 基线 | `verified` | JDK 25（字节码目标 17）、PostgreSQL 16 + pgvector、LM Studio 上传/命中/拒答/删除闭环通过 |
+| 1. 可复现 RAG 基线 | `verified` | JDK 21 LTS（`.java-version` 与 `backend/pom.xml` 对齐）、PostgreSQL 16 + pgvector、LM Studio 上传/命中/拒答/删除闭环通过 |
 | 2. 身份、ACL、文档生命周期 | `in-progress` | Flyway V1–V15、SQL 阶段 ACL 过滤、生命周期/任务治理已落地；管理员与非系统文档管理员的 USER/ROLE 授权/撤权有 Android 真机证据。2026-09-24 新增 PostgreSQL 集成测试覆盖文档级 DEPARTMENT 授权→列表/详情/向量检索可见、问答带引用→撤权→三处不可见、问答拒答无引用且模型未被调用；非管理者撤权 404 并记审计。2026-10-15 另有 USER 授权→员工问答带引用→撤权→拒答的真机抽测（[报告](evaluation/reports/flutter-user-acl-revoke-ask-device-local-2026-10-15.md)）。缺：部门授权的一次真机抽测 |
 | 3. 结构化回答、审计、观测、反馈 | `verified` | 结构化输出合同、fail-closed、requestId/分段耗时、审计、指标、反馈已落地；后端 Docker-backed 全量 186 tests 通过（PR #14 分支 CI，2026-10-21）。一次性 `STRUCTURED_OUTPUT_INVALID` 三次复测未复现，根因未知 |
 | 4. 评测基线 | 工具 `verified`；本地模型未过质量门，DeepSeek flash 通过 | Golden 16/20（Top-K=5/2400）、stress 7/8（Thinking-off）、answer-quality rubric-v2 最近 10/12；Q002/Q006 持续失败。口径见下文 |
@@ -38,10 +38,10 @@ LM Studio 定位为本地开发/评测 Provider，只处理合成数据；已确
 
 ### 后端
 
-- Spring Boot 3.5.7、Maven wrapper、Dockerfile；本地与 CI 运行 JDK 25（`.java-version`），`pom.xml` 字节码目标 Java 17。
+- Spring Boot 3.5.7、Maven wrapper、Dockerfile；CI、容器与 `backend/pom.xml` 已统一对齐 JDK 21 LTS（`.java-version`）。
 - `/api/auth/login`、文档上传/列表/详情/删除、`/api/ask`。
 - JWT 鉴权已携带 `userId + tenantId`；统一响应、全局中文错误、上传白名单和大小限制。
-- PDFBox / POI / TXT/Markdown 解析。纯扫描件 PDF（全文非空白字符 < 20）上传时返回 422 并提示先 OCR；混合文档中无文本层的页仍静默跳过（`DocumentParserTest` / `DocumentParserTests` 覆盖；2026-11-24 本机非 Docker 测试 192 项通过、33 项因无 Docker 跳过，该改动尚未提交，未经 CI 验证）。
+- PDFBox / POI / TXT/Markdown 解析。纯扫描件 PDF（全文非空白字符 < 20）上传时返回 422 并提示先 OCR；混合文档中无文本层的页仍静默跳过（`DocumentParserTest` / `DocumentParserTests` 覆盖，已通过 PR #17 合入并经 CI 验证）。
 - PostgreSQL 持久化索引任务通过 `@TransactionalEventListener(AFTER_COMMIT)` 触发，并由定时轮询恢复未完成任务。
 - 配置化 Chunk、Embedding、Top-K 和相似度阈值。
 - PostgreSQL + pgvector Chunk 表、HNSW cosine 索引和向量查询。
@@ -76,21 +76,23 @@ LM Studio 定位为本地开发/评测 Provider，只处理合成数据；已确
 - 角色矩阵已明确：`SYSTEM_ADMIN` 是租户级管理；`KNOWLEDGE_ADMIN` 仅作为业务角色预留，需通过具体知识库 `MANAGE` 授权生效；`EMPLOYEE` 默认只读授权范围；`AUDITOR` 可只读查询本 tenant 审计事件，不获得业务写权限。
 - `GET /api/admin/audit-events` 支持 user/action/resource/outcome/time/limit 筛选，结果强制绑定当前 tenant；仅 `SYSTEM_ADMIN` / `AUDITOR` 可查询，越权查询返回 403 并记录拒绝审计。
 - `GET /api/admin/retrieval-diagnostics/{requestId}` 仅允许 `SYSTEM_ADMIN` / `AUDITOR` 查询当前 tenant 的 Top-K rank、filename、locator、similarity、阈值和失败分类；不返回问题正文、Prompt、Chunk 正文或普通用户答案字段，越权查询返回 403 并记录拒绝审计。
+- `GET /api/admin/ask-logs`（PR #18 合入并过 CI）提供 `needsReview` / `resultStatus` / `failureReason` / `rating` / `limit` 筛选，面向 `SYSTEM_ADMIN` / `AUDITOR` 支撑拒答与差评复核池，同样不返回原始提问正文与 Prompt。
 - 旧单用户数据库通过 Flyway baseline 升级；默认演示用户幂等补齐 SYSTEM_ADMIN 与默认知识库 MANAGE 权限。
 
 ### Flutter
 
 - Riverpod MVVM、dio/retrofit、json_serializable、file_picker。
 - 「问答 / 知识库」两个 Tab。
-- 聊天气泡、加载状态、答案卡、来源片段弹窗和失败重试。
+- 聊天气泡、加载状态、答案卡、来源片段弹窗和失败重试；支持直连 `/api/ask` 与对接 `rag-agent-python` 的 `/ask/stream` SSE 流式多轮模式（含工具调用步骤与会话清理，`agent_stream_parser_test.dart` 覆盖）。
 - 文档上传、列表、处理状态轮询、删除和停用/重建索引操作。
 - 文档 ACL 列表/授权/撤权对话框与持久化索引任务状态/失败原因/安全重试面板；已通过 Android 16/API 36 合成设备验收（部门授权/撤权除外，见下文缺口）。
 - Android Debug 明文 HTTP 配置及固定的 AGP/Gradle/Kotlin 工具链。
 
-### 本地编排
+### Admin Web & 本地编排
 
-- Docker Compose 定义 pgvector 与 backend，并透传 RAG/AI 配置。
-- 根目录、后端和 Flutter 启动说明。
+- `admin-web/`（Vue 3 + TypeScript + Vite，纳入 CI `admin-web-build` 与 `docker-compose.yml` 5173 端口）：提供拒答/差评复核池、检索诊断、文档上传与启停/重建、索引任务重试、组织与审计日志视图（非 root `nginx-unprivileged` 容器）。
+- Docker Compose 定义 `db`（pgvector）、`backend` 与 `admin-web`，支持通过 `.env` / 环境变量透传 DB/JWT/RAG/AI 与留存配置，默认绑定 `127.0.0.1`。
+- 根目录、后端和 Flutter 启动说明，以及三端联动演示剧本 `docs/demo/TRIPLE_STACK_DEMO.md`。
 - `sample_faq.md` 端到端联调样例。
 
 ## 已知缺口

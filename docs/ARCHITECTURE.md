@@ -1,14 +1,17 @@
-# 企业知识库 V0.1 架构说明
+# 企业知识库架构说明
 
-> 文档日期：2026-09-22
-> 范围：当前仓库已经实现或有验证证据的能力。规划中的能力不会画成已上线组件。
+> 文档日期：2026-12-09
+> 范围：当前仓库及配套仓库（`rag-agent-python`、`rag-mcp-server`）已经实现并有验证证据的能力。规划中的能力不会画成已上线组件。
 
 ## 1. 系统上下文
 
 ```mermaid
 flowchart LR
     Employee[员工 / 管理员 / 审计员]
-    Flutter[Flutter 客户端]
+    Flutter[Flutter 客户端\n直连 / SSE 流式]
+    AdminWeb[Vue 3 运营复核台\nadmin-web]
+    Agent[rag-agent-python\n可选编排层 / 多轮记忆]
+    MCPServer[rag-mcp-server\n标准 MCP stdio / HTTP]
     API[Spring Boot API]
     Auth[JWT + Tenant/User Context]
     ACL[ACL / Membership / Role Checks]
@@ -21,7 +24,12 @@ flowchart LR
     Ops[Audit / Ask Logs / Metrics / Feedback]
 
     Employee --> Flutter
+    Employee --> AdminWeb
     Flutter --> API
+    Flutter -.SSE /ask/stream.-> Agent
+    AdminWeb --> API
+    Agent -.JWT passthrough.-> MCP
+    MCPServer -.JWT passthrough.-> Tools
     API --> Auth
     Auth --> ACL
     API --> Docs
@@ -106,7 +114,7 @@ sequenceDiagram
 | 运营观测 | 普通用户不读取指标和检索诊断；管理员/审计员读取受保护的低敏元数据 |
 | Provider 日志 | 应用不记录 Prompt/正文，但 Provider 自身可能记录请求；上线前必须单独审查其日志策略 |
 
-当前 MCP 是无状态、受限的 `POST /mcp` 适配层，仅支持 `server/discover`、`tools/list` 和 `tools/call`。Sessions、Tasks、Resources、Prompts、OAuth metadata、模型驱动循环和写工具不在当前边界内。
+本仓库内置的 `POST /mcp` 是无状态、受限的最小适配层，仅支持 `server/discover`、`tools/list` 和 `tools/call`。面向外部 MCP 客户端（如 Claude Desktop / Claude Code）的标准 MCP 协议实现（官方 Python SDK v2，stdio 与 streamable-HTTP，调用方 JWT 透传）以及多步受限 Agent 编排层（工具调用循环、跨文档拆解、可选 SQLite WAL 多轮会话记忆）已分别拆分为独立仓库 [rag-mcp-server](https://github.com/mikehot/rag-mcp-server) 与 [rag-agent-python](https://github.com/mikehot/rag-agent-python)，两者均复用后端身份、ACL 与审计，不提供写工具。
 
 ## 4. 数据职责
 
@@ -121,7 +129,7 @@ sequenceDiagram
 
 ## 5. 关键设计决定
 
-1. Java/Spring Boot 保留企业 API、事务、权限、审计和部署主线；Python 只承担评测和实验脚本。
+1. Java/Spring Boot 保留企业 API、事务、权限、审计和部署主线；Python 承担离线评测脚本，并在独立配套仓库承担薄编排层（`rag-agent-python`）与标准 MCP 协议代理（`rag-mcp-server`），不重写分块、向量化或检索。
 2. PostgreSQL 同时承载业务、权限、审计和向量，先用一个可解释的企业数据边界完成 V0.1。
 3. 先让检索结果可解释、引用可校验，再考虑 Hybrid Search 或 Reranker。
 4. 失败必须可分类、可观测、可重试；不能用宽松 JSON 解析掩盖 Provider 失败。

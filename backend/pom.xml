@@ -19,7 +19,7 @@
 		<jjwt.version>0.13.0</jjwt.version>
 		<pdfbox.version>3.0.8</pdfbox.version>
 		<poi.version>5.5.1</poi.version>
-		<springdoc.version>2.10.1</springdoc.version>
+		<springdoc.version>2.10.2</springdoc.version>
 		<mockito.version>5.17.0</mockito.version>
 		<testcontainers.version>1.21.4</testcontainers.version>
 	</properties>

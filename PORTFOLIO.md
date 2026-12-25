@@ -2,7 +2,7 @@
 
 > **English summary.** An enterprise knowledge-base Q&A system (Spring Boot, PostgreSQL + pgvector, Flutter). Employees retrieve only documents they are allowed to see, every answer cites its sources, and uncovered questions are handed off instead of invented. The project includes evaluation, audit, and deployment runbooks. It was built with AI coding agents (Codex, Claude Code), with scope, architecture, evaluation, review, and acceptance owned by me. Full write-up: [docs/CASE_STUDY_EN.md](docs/CASE_STUDY_EN.md).
 >
-> 本文件只写有证据的内容，证据以 [PROGRESS.md](PROGRESS.md) 与 [evaluation/reports/](evaluation/reports/README.md) 为准。最后更新：2026-12-09。
+> 本文件只写有证据的内容，证据以 [PROGRESS.md](PROGRESS.md) 与 [evaluation/reports/](evaluation/reports/README.md) 为准。最后更新：2026-12-25。
 
 ## 快速入口
 
@@ -103,11 +103,11 @@ flowchart LR
 - “兼容 OpenAI 接口”并不代表结构化输出也兼容：DeepSeek 不支持 `json_schema`，已增加 `AI_RESPONSE_FORMAT=json_object` 选项，后端校验不变。
 - 本地 LM Studio 会把部分模型输入输出写入本机日志，只能用于合成或公开数据。真实数据必须换用通过 [Provider 验收清单](docs/DEPLOYMENT_RUNBOOK.md) 的服务。
 - ACL 只支持 allow 规则，没有显式 deny 和权限缓存失效策略。切换 Embedding 模型需要一次全量重建：重建完成前未重建的文档不可检索（会转人工，不会用旧向量作答），没有影子重建或双写。
-- 本仓库内置的 `POST /mcp` 只做无状态只读最小适配，不含写操作；完整的标准 MCP Server（官方 Python SDK v2、stdio/streamable-HTTP、per-caller 身份透传）与受限 Agent 循环（工具调用评测、跨文档拆解、对话记忆强制重检）已分别拆分为独立仓库 [rag-mcp-server](https://github.com/mikehot/rag-mcp-server) 与 [rag-agent-python](https://github.com/mikehot/rag-agent-python)。
+- 本仓库内置的 `POST /mcp` 只做无状态只读最小适配，不含写操作；完整的标准 MCP Server（官方 Python SDK v2、stdio/streamable-HTTP、per-caller 身份透传）与受限 Agent 循环（工具调用评测、跨文档拆解、对话记忆强制重检、隐私白名单 OTLP + `gen_ai.*` 链路追踪）已分别拆分为独立仓库 [rag-mcp-server](https://github.com/mikehot/rag-mcp-server) 与 [rag-agent-python](https://github.com/mikehot/rag-agent-python)。
 
 ## 工程证据
 
-- 后端 195 个测试方法（含 Testcontainers 上的 PostgreSQL/pgvector 集成测试，如 V14→V15 带数据升级、跨维度共存、索引计划）、Flutter 16 个测试、`admin-web` TypeScript 检查与构建，GitHub Actions CI 全绿；评测 Python 单元测试 35 个。配套仓库 `rag-agent-python`（149 个单元测试）与 `rag-mcp-server`（64 个单元测试）均通过 `ruff` / `mypy` / `pytest` CI。
+- 后端 195 个测试方法（含 Testcontainers 上的 PostgreSQL/pgvector 集成测试，如 V14→V15 带数据升级、跨维度共存、索引计划）、Flutter 16 个测试、`admin-web` TypeScript 检查与构建、评测 Python 单元测试 42 个（含可选 `--judge` Faithfulness/语义复核通道，均纳入 GitHub Actions CI）全绿。配套仓库 `rag-agent-python`（150 个单元测试，含 OTLP + `gen_ai.*` 零泄漏白名单验证）与 `rag-mcp-server`（64 个单元测试）均通过 `ruff` / `mypy` / `pytest` CI。
 - 2026-09-28 对后端做了一次聚焦安全、事务和并发的代码审查，10 项发现全部修复，每项都有对应测试：索引期间的并发停用或删除会被覆盖、同一文档被重复处理、停用的知识库仍可检索、默认密钥和密码、停用用户的 token 仍然有效、问答全程占用数据库连接、每日限额可被并发绕过等。
 - 从全新 clone 按 README 跑通：启动、上传、问答、拒答、授权与撤权、故障重试。演练中发现 8 处文档缺口和 1 个真实缺陷（重建失败会让文档下线），当天全部修复。见 [演练报告](evaluation/reports/clean-clone-rehearsal-local-2026-09-24.md)。
 - 本地备份恢复演练，MCP 只读冒烟检查 16/16，Android 16 真机完成管理员 ACL 和索引任务的验收。

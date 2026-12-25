@@ -110,3 +110,20 @@ jobs:
 
       - name: Run Flutter tests
         run: flutter test --no-pub --concurrency=1
+
+  evaluation-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Run evaluation unit tests and dataset checks
+        run: |
+          python3 -m unittest discover -s evaluation -p 'test_*.py' -v
+          python3 evaluation/run_eval.py >/dev/null
+          python3 evaluation/run_eval.py --dataset evaluation/datasets/answer_quality_v1.jsonl --expected-case-count 12 >/dev/null

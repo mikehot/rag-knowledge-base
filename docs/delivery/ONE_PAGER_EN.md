@@ -21,7 +21,7 @@ are:
 |---|---|---|
 | Document ingestion (PDF/Word/Markdown), versioned, rebuildable index | Local model deployment (data never leaves your network) | 100% accuracy — the system is designed to refuse and hand off to a human when the documents don't have an answer |
 | Access control by department/role/document, with an audit trail on every permission change | Cloud model (verified against DeepSeek and `GLM-5.3-Flash-Event`: higher quality, lower or comparable latency) | A fixed accuracy number not verified against your own documents |
-| Citation-backed answers — citations are validated server-side, not just stated by the model | A standalone Python agent layer (multi-step tool calls, conversation memory, MCP integration) | Production SLA — this is a reproducible local/demo deployment today, not a live production system |
+| Citation-backed answers — citations are validated server-side, not just stated by the model | A standalone Python agent layer (multi-step tool calls, conversation memory, MCP integration, privacy-bounded OTLP `gen_ai.*` tracing) | Production SLA — this is a reproducible local/demo deployment today, not a live production system |
 | Admin tools (Vue 3 refusal/feedback review console + Flutter upload, permissions, index status), deployment and data-handling docs | | OCR for scanned files (textless scanned PDFs are rejected early on upload) and text inside Word tables (not processed today; see the format limits in the [acceptance handbook](ACCEPTANCE_HANDBOOK.md#文档格式边界已用测试固定documentparsertests)) |
 
 ## How to accept delivery
@@ -29,7 +29,7 @@ are:
 You don't have to take our evaluation numbers on faith — the [Acceptance Handbook](ACCEPTANCE_HANDBOOK.md)
 walks through running the same evaluation tooling against **your own documents and questions**, with clear
 pass/fail criteria for permission isolation, refusal on missing evidence, citation verification, and
-access revocation. For where your data goes and how long it's kept, see
+access revocation (plus an opt-in `--judge` faithfulness & semantic audit that complements, never overrides, deterministic gates). For where your data goes and how long it's kept, see
 [Data Handling](DATA_HANDLING.md).
 
 ## Technical notes

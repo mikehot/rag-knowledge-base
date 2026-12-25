@@ -16,6 +16,8 @@ from collections import Counter
 from pathlib import Path
 from typing import Any
 
+from llm_judge import DEFAULT_FAITHFULNESS_THRESHOLD, JudgeConfig, evaluate_with_judge, resolve_api_key
+
 
 ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_DATASET = ROOT / "evaluation" / "datasets" / "golden_v1.jsonl"
@@ -326,11 +328,30 @@ def main() -> int:
     )
     parser.add_argument("--responses", type=Path, help="Optional flattened response JSONL for deterministic scoring")
     parser.add_argument("--output", type=Path, help="Optional JSON report path")
+    parser.add_argument(
+        "--judge",
+        action="store_true",
+        help="Optional advisory LLM-as-Judge audit (faithfulness + semantic point equivalence); never overrides deterministic gates",
+    )
+    parser.add_argument("--judge-base-url", default="http://127.0.0.1:1234/v1")
+    parser.add_argument("--judge-model", default="", help="OpenAI-compatible model ID for --judge")
+    parser.add_argument("--judge-api-key-env", default="JUDGE_API_KEY", help="Env var holding optional API key for --judge")
+    parser.add_argument("--judge-response-format", choices=("json_schema", "json_object"), default="json_schema")
+    parser.add_argument("--judge-reasoning-effort", default="", help="Optional reasoning_effort (e.g. none)")
+    parser.add_argument("--judge-scope", choices=("answerable", "failed", "all"), default="answerable")
+    parser.add_argument("--judge-timeout", type=float, default=90.0)
+    parser.add_argument("--judge-faithfulness-threshold", type=float, default=DEFAULT_FAITHFULNESS_THRESHOLD)
     args = parser.parse_args()
     try:
         cases = load_jsonl(args.dataset)
         if args.expected_case_count < 1:
             fail("--expected-case-count must be positive")
+        if args.judge and not args.responses:
+            fail("--judge requires --responses")
+        if args.judge and not args.judge_model.strip():
+            fail("--judge requires --judge-model")
+        if not 0.0 <= args.judge_faithfulness_threshold <= 1.0:
+            fail("--judge-faithfulness-threshold must be between 0.0 and 1.0")
         version, behaviors = validate_dataset(cases, args.expected_case_count)
         report: dict[str, Any] = {
             "dataset": str(args.dataset),
@@ -344,6 +365,20 @@ def main() -> int:
         if args.responses:
             responses = load_jsonl(args.responses)
             report["response_evaluation"] = evaluate_responses(cases, responses)
+            if args.judge:
+                judge_config = JudgeConfig(
+                    base_url=args.judge_base_url,
+                    model=args.judge_model.strip(),
+                    api_key=resolve_api_key(args.judge_api_key_env),
+                    response_format=args.judge_response_format,
+                    reasoning_effort=args.judge_reasoning_effort,
+                    timeout=args.judge_timeout,
+                    scope=args.judge_scope,
+                    faithfulness_threshold=args.judge_faithfulness_threshold,
+                )
+                report["llm_judge_evaluation"] = evaluate_with_judge(
+                    cases, responses, report["response_evaluation"], judge_config
+                )
         rendered = json.dumps(report, ensure_ascii=False, indent=2) + "\n"
         if args.output:
             args.output.write_text(rendered, encoding="utf-8")

@@ -79,6 +79,32 @@ python3 evaluation/run_eval.py \
 
 The report retains per-case failures instead of hiding them behind an average. It includes answerable pass rate, citation coverage/correctness, expected answer-point coverage, refusal correctness, ACL leakage count, and schema failures.
 
+### Optional advisory LLM-as-Judge audit (`--judge`)
+
+To complement (never replace) the deterministic substring gate, `run_eval.py` supports an opt-in `--judge` mode powered by `evaluation/llm_judge.py` (standard library only, any OpenAI-compatible endpoint). It adds a separate `llm_judge_evaluation` section with:
+
+- `mean_faithfulness` (0.0–1.0) and `grounded_claims_rate` against cited source snippets,
+- `mean_semantic_point_coverage` and `semantic_answerable_pass_rate`,
+- `likely_substring_false_negatives` (cases that failed only on literal `match_any` substrings while semantically covering all points faithfully), and
+- `potential_hallucinations` (cases that passed substring matching but contained claims unsupported by cited snippets).
+
+Example (local LM Studio or cloud OpenAI-compatible model; never modifies `response_evaluation`):
+
+```bash
+python3 evaluation/run_eval.py \
+  --dataset evaluation/datasets/corpus_v2.jsonl \
+  --expected-case-count 57 \
+  --responses /private/tmp/corpus-v2-responses.jsonl \
+  --judge \
+  --judge-base-url http://127.0.0.1:1234/v1 \
+  --judge-model google/gemma-4-26b-a4b-qat \
+  --judge-reasoning-effort none \
+  --judge-scope answerable \
+  --output /tmp/corpus-v2-report-with-judge.json
+```
+
+When using a cloud provider that rejects `json_schema`, pass `--judge-response-format json_object` and supply the key via `JUDGE_API_KEY` (or `--judge-api-key-env`). Judge transport or schema errors are recorded per case (`judge_error_count`) fail-closed without masking deterministic results.
+
 The first two real local API runs are recorded in [reports/golden-v1-local-2026-09-18.md](reports/golden-v1-local-2026-09-18.md). Each run passed 20/20 cases, with 100% answerable pass rate, citation coverage/correctness, refusal correctness, and zero ACL leakage. Latency and token figures are local-provider evidence only, not production SLOs.
 
 ## Answer-quality release gate (frozen 2026-09-24)
